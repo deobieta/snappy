@@ -85,8 +85,9 @@ func (di *defaultImplementation) ParseResponse(opts *Options, spec *Spec, resp *
 			Endpoint: spec.Endpoint,
 			Method:   spec.Method,
 		},
-		Headers: map[string]string{},
-		Values:  values,
+		Headers:        map[string]string{},
+		Values:         values,
+		HashAlgorithms: spec.HashAlgorithms,
 	}
 
 	for k, v := range resp.Header {

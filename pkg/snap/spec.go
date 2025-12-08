@@ -18,6 +18,13 @@ const (
 
 var PayloadTypes = []string{PayloadTypeStruct, PayloadTypeArray}
 
+const (
+	HashAlgorithmSHA256 = "sha256"
+	HashAlgorithmSHA1   = "sha1"
+)
+
+var SupportedHashAlgorithms = []string{HashAlgorithmSHA256, HashAlgorithmSHA1}
+
 type Spec struct {
 	// ID is the string that will be used to generate the subject's
 	// hash when generating an attestation. It should identify the
@@ -33,6 +40,10 @@ type Spec struct {
 	Mask        []string `json:"mask"`
 	Data        string   `json:"data"`
 	TrimNL      bool     `json:"trimNL"   yaml:"trimNL"`
+	// HashAlgorithms specifies which hash algorithms to use when generating
+	// the attestation subject digest. Supported values: "sha256", "sha1".
+	// Defaults to ["sha256"] if not specified.
+	HashAlgorithms []string `json:"hashAlgorithms" yaml:"hashAlgorithms"` //nolint:tagalign
 }
 
 func (spec *Spec) Validate() error {
@@ -62,6 +73,13 @@ func (spec *Spec) Validate() error {
 
 	if spec.Data != "" && spec.Method != http.MethodPost {
 		errs = append(errs, errors.New("data can only be specified with method POST"))
+	}
+
+	// Validate hash algorithms if specified
+	for _, algo := range spec.HashAlgorithms {
+		if !slices.Contains(SupportedHashAlgorithms, algo) {
+			errs = append(errs, fmt.Errorf("unsupported hash algorithm '%s', must be one of: %+v", algo, SupportedHashAlgorithms))
+		}
 	}
 
 	return errors.Join(errs...)

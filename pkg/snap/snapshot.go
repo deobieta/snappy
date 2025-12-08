@@ -18,13 +18,14 @@ import (
 )
 
 type Snapshot struct {
-	ID       string            `json:"id"`
-	Name     string            `json:"name"`
-	Url      string            `json:"url"`
-	Type     string            `json:"type"`
-	Metadata Metadata          `json:"metadata"`
-	Headers  map[string]string `json:"headers"`
-	Values   any               `json:"values"`
+	ID             string            `json:"id"`
+	Name           string            `json:"name"`
+	Url            string            `json:"url"`
+	Type           string            `json:"type"`
+	Metadata       Metadata          `json:"metadata"`
+	Headers        map[string]string `json:"headers"`
+	Values         any               `json:"values"`
+	HashAlgorithms []string          `json:"hashAlgorithms,omitempty"`
 }
 
 type Metadata struct {
@@ -79,11 +80,10 @@ func (s *Snapshot) AsStatement() attestation.Statement {
 	reader := strings.NewReader(s.ID)
 	hshr := hasher.New()
 
-	// The GitHub attestations store only supports a single
-	// digest. This means that for now we'll just use sha256.
-	hshr.Options.Algorithms = []gointoto.HashAlgorithm{
-		gointoto.AlgorithmSHA256,
-	}
+	// Determine which hash algorithms to use
+	// Default to SHA-256 only if not specified for backward compatibility
+	algorithms := s.getHashAlgorithms()
+	hshr.Options.Algorithms = algorithms
 
 	var sbj *gointoto.ResourceDescriptor
 
@@ -102,4 +102,33 @@ func (s *Snapshot) AsStatement() attestation.Statement {
 
 	statement.AddSubject(sbj)
 	return statement
+}
+
+// getHashAlgorithms converts the configured hash algorithm strings to gointoto.HashAlgorithm values
+// Defaults to SHA-256 only if no algorithms are configured
+func (s *Snapshot) getHashAlgorithms() []gointoto.HashAlgorithm {
+	if len(s.HashAlgorithms) == 0 {
+		// Default to SHA-256 only for backward compatibility
+		return []gointoto.HashAlgorithm{gointoto.AlgorithmSHA256}
+	}
+
+	algorithms := make([]gointoto.HashAlgorithm, 0, len(s.HashAlgorithms))
+	for _, algo := range s.HashAlgorithms {
+		switch algo {
+		case HashAlgorithmSHA256:
+			algorithms = append(algorithms, gointoto.AlgorithmSHA256)
+		case HashAlgorithmSHA1:
+			algorithms = append(algorithms, gointoto.AlgorithmSHA1)
+		default:
+			// Skip unknown algorithms (already validated in spec)
+			logrus.Warnf("skipping unknown hash algorithm: %s", algo)
+		}
+	}
+
+	// If no valid algorithms were found, default to SHA-256
+	if len(algorithms) == 0 {
+		return []gointoto.HashAlgorithm{gointoto.AlgorithmSHA256}
+	}
+
+	return algorithms
 }
